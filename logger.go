@@ -21,9 +21,9 @@ const (
 
 // Logger provides a simple logging facility for the MQTT server
 type Logger struct {
-	level     LogLevel
-	logger    *log.Logger
-	mu        sync.Mutex
+	level  LogLevel
+	logger *log.Logger
+	mu     sync.Mutex
 }
 
 // NewLogger creates a new logger instance
@@ -81,7 +81,7 @@ func (l *Logger) Fatal(format string, args ...interface{}) {
 func (l *Logger) log(level, format string, args ...interface{}) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	
+
 	timestamp := time.Now().Format("2006-01-02 15:04:05.000")
 	message := fmt.Sprintf(format, args...)
 	l.logger.Printf("[%s] %s: %s", timestamp, level, message)
