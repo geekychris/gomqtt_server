@@ -1,0 +1,4 @@
+stack: go-service
+commands:
+  setup: go mod download
+  verify: fmt=$(gofmt -l . | grep -v '^vendor/'); if [ -n "$fmt" ]; then echo 'gofmt: these files need formatting (gofmt -w):'; echo "$fmt"; exit 1; fi; go vet ./... && go build ./... && go test -count=1 -timeout 10m ./...

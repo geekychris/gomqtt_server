@@ -10,6 +10,7 @@ import (
 	"github.com/chris/gomqtt/pkg/mqtt"
 	"github.com/google/uuid"
 )
+
 // Client represents a connected MQTT client
 type Client struct {
 	ID             string
@@ -41,7 +42,7 @@ func NewClient(conn net.Conn, broker *Broker, logger *Logger) *Client {
 // Start begins client message handling
 func (c *Client) Start() {
 	c.logger.Info("Client %s connected from %s", c.ID, c.Conn.RemoteAddr())
-	
+
 	// Start reader and writer goroutines
 	go c.readLoop()
 	go c.writeLoop()
@@ -50,9 +51,9 @@ func (c *Client) Start() {
 // readLoop reads messages from client connection
 func (c *Client) readLoop() {
 	defer c.Disconnect()
-	
+
 	reader := bufio.NewReader(c.Conn)
-	
+
 	for {
 		select {
 		case <-c.DisconnectChan:
@@ -60,19 +61,19 @@ func (c *Client) readLoop() {
 		default:
 			// Set read deadline to detect stale connections
 			c.Conn.SetReadDeadline(time.Now().Add(2 * time.Minute))
-			
+
 			line, err := reader.ReadString('\n')
 			if err != nil {
 				c.logger.Error("Read error from client %s: %v", c.ID, err)
 				return
 			}
-			
+
 			var msg mqtt.MQTTMessage
 			if err := json.Unmarshal([]byte(line), &msg); err != nil {
 				c.logger.Error("Failed to parse message from client %s: %v", c.ID, err)
 				continue
 			}
-			
+
 			// Process the message based on type
 			c.handleMessage(&msg)
 		}
@@ -82,7 +83,7 @@ func (c *Client) readLoop() {
 // writeLoop sends messages to the client
 func (c *Client) writeLoop() {
 	defer c.Disconnect()
-	
+
 	for {
 		select {
 		case <-c.DisconnectChan:
@@ -93,10 +94,10 @@ func (c *Client) writeLoop() {
 				c.logger.Error("Failed to marshal message for client %s: %v", c.ID, err)
 				continue
 			}
-			
+
 			// Add newline as message delimiter
 			data = append(data, '\n')
-			
+
 			_, err = c.Conn.Write(data)
 			if err != nil {
 				c.logger.Error("Failed to write to client %s: %v", c.ID, err)
@@ -117,47 +118,48 @@ func (c *Client) handleMessage(msg *mqtt.MQTTMessage) {
 			ClientID: c.ID,
 		}
 		c.OutgoingMsgs <- response
-		
+
 	case "PUBLISH":
 		if msg.Topic == "" {
 			c.logger.Error("Client %s attempted to publish with empty topic", c.ID)
 			return
 		}
-		
+
 		// Add clientID to the message
 		msg.ClientID = c.ID
-		
+
 		// Send to broker for distribution
 		c.Broker.Publish(msg)
-		
+
 	case "SUBSCRIBE":
 		if msg.Topic == "" {
 			c.logger.Error("Client %s attempted to subscribe with empty topic", c.ID)
 			return
 		}
-		
+
 		c.mu.Lock()
 		c.Subscriptions[msg.Topic] = true
 		c.mu.Unlock()
-		
+
 		// Register with broker
 		c.Broker.Subscribe(msg.Topic, c)
-		
+
 		// Confirm subscription
 		response := &mqtt.MQTTMessage{
 			Type:  "SUBACK",
 			Topic: msg.Topic,
 		}
 		c.OutgoingMsgs <- response
-		
+
 	case "DISCONNECT":
 		c.logger.Info("Client %s requested disconnect", c.ID)
 		c.Disconnect()
-		
+
 	default:
 		c.logger.Error("Unknown message type from client %s: %s", c.ID, msg.Type)
 	}
 }
+
 // SendMessage sends a message to this client
 func (c *Client) SendMessage(msg *mqtt.MQTTMessage) {
 	select {
@@ -199,7 +201,6 @@ func (c *Client) Disconnect() {
 
 	// Close connection
 	c.Conn.Close()
-	
+
 	c.logger.Info("Client %s disconnected", c.ID)
 }
-

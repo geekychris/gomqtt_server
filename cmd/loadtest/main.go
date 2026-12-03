@@ -13,37 +13,37 @@ import (
 	"sync"
 	"syscall"
 	"time"
-	
+
 	"github.com/chris/gomqtt/pkg/mqtt"
 )
 
 // TestClient represents a test client for load testing
 type TestClient struct {
-	ID              string
-	Username        string
-	Conn            net.Conn
-	ServerAddr      string
-	Room            string
-	Connected       bool
-	MessagesSent    int
+	ID               string
+	Username         string
+	Conn             net.Conn
+	ServerAddr       string
+	Room             string
+	Connected        bool
+	MessagesSent     int
 	MessagesReceived map[string]bool // message ID -> received
-	ClientID        string
-	lock            sync.RWMutex
-	wg              sync.WaitGroup
-	closeChan       chan struct{}
+	ClientID         string
+	lock             sync.RWMutex
+	wg               sync.WaitGroup
+	closeChan        chan struct{}
 }
 
 // NewTestClient creates a new test client with the given ID and configuration
 func NewTestClient(id string, serverAddr, room string) *TestClient {
 	return &TestClient{
-		ID:              id,
-		Username:        fmt.Sprintf("test-user-%s", id),
-		ServerAddr:      serverAddr,
-		Room:            room,
-		Connected:       false,
-		MessagesSent:    0,
+		ID:               id,
+		Username:         fmt.Sprintf("test-user-%s", id),
+		ServerAddr:       serverAddr,
+		Room:             room,
+		Connected:        false,
+		MessagesSent:     0,
 		MessagesReceived: make(map[string]bool),
-		closeChan:       make(chan struct{}),
+		closeChan:        make(chan struct{}),
 	}
 }
 
@@ -52,7 +52,7 @@ func (c *TestClient) Connect() error {
 	// Try to connect with retries
 	var conn net.Conn
 	var err error
-	
+
 	// Attempt connection with retries
 	maxRetries := 3
 	for attempt := 1; attempt <= maxRetries; attempt++ {
@@ -60,14 +60,14 @@ func (c *TestClient) Connect() error {
 		if err == nil {
 			break
 		}
-		
+
 		if attempt < maxRetries {
 			// Exponential backoff
 			backoffTime := time.Duration(attempt*100) * time.Millisecond
 			time.Sleep(backoffTime)
 		}
 	}
-	
+
 	if err != nil {
 		return fmt.Errorf("client %s failed to connect after %d attempts: %w", c.ID, maxRetries, err)
 	}
@@ -158,10 +158,10 @@ func (c *TestClient) SendMessage(messageText string) error {
 
 	// Create a unique message ID for tracking
 	msgID := fmt.Sprintf("%s-%d", c.ID, c.MessagesSent)
-	
+
 	// Format includes message ID for tracking
 	formattedMessage := fmt.Sprintf("[%s] %s: %s", msgID, c.Username, messageText)
-	
+
 	// Prepare actual message
 	publishMsg := mqtt.MQTTMessage{
 		Type:    "PUBLISH",
@@ -307,14 +307,14 @@ func (c *TestClient) sendMessage(msg mqtt.MQTTMessage) error {
 
 // TestResults holds results for the load test
 type TestResults struct {
-	ClientCount          int
-	RoomCount            int
-	Duration             time.Duration
-	TotalMessagesSent    int
+	ClientCount           int
+	RoomCount             int
+	Duration              time.Duration
+	TotalMessagesSent     int
 	TotalMessagesReceived int
-	DeliveryRate         float64
-	ClientsConnected     int
-	MessageRatePerSec    float64
+	DeliveryRate          float64
+	ClientsConnected      int
+	MessageRatePerSec     float64
 }
 
 func main() {
@@ -339,7 +339,7 @@ func main() {
 
 	// Seed random generator
 	rand.Seed(time.Now().UnixNano())
-	
+
 	// Create test clients
 	clients := make([]*TestClient, *numClients)
 	for i := 0; i < *numClients; i++ {
@@ -402,7 +402,7 @@ func main() {
 
 	// Create test done channel
 	testDone := make(chan struct{})
-	
+
 	// Generate random messages in each room
 	startTime := time.Now()
 	wg.Add(1)
@@ -416,7 +416,7 @@ func main() {
 		// Create a message generator per room
 		ticker := time.NewTicker(time.Duration(*sendInterval) * time.Millisecond)
 		defer ticker.Stop()
-		
+
 		// Sample messages for chat
 		chatMessages := []string{
 			"Hello everyone!",
@@ -506,51 +506,51 @@ func main() {
 // calculateResults computes statistics from the test
 func calculateResults(clients []*TestClient, numClients, numRooms int, startTime, endTime time.Time, connectedClients int) *TestResults {
 	duration := endTime.Sub(startTime)
-	
+
 	// Calculate total messages sent/received
 	totalSent := 0
 	totalReceived := 0
 	messageIDs := make(map[string]bool)
-	
+
 	// Track messages by room
 	roomMessages := make(map[string]int)
 	roomDeliveredCount := make(map[string]int)
-	
+
 	for _, client := range clients {
 		if !client.Connected {
 			continue
 		}
-		
+
 		sent := client.GetMessagesSent()
 		totalSent += sent
-		
+
 		// Track messages by room
 		roomMessages[client.Room] += sent
-		
+
 		// Count messages received per room
 		received := client.GetMessagesReceived()
 		totalReceived += received
 		roomDeliveredCount[client.Room] += received
-		
+
 		// Collect all message IDs that should have been received
 		for i := 0; i < sent; i++ {
 			msgID := fmt.Sprintf("%s-%d", client.ID, i)
 			messageIDs[msgID] = true
 		}
 	}
-	
+
 	// Check message delivery rates
 	correctlyDelivered := 0
-	
+
 	// For each message ID that was sent
 	for msgID := range messageIDs {
 		parts := strings.Split(msgID, "-")
 		if len(parts) != 2 {
 			continue
 		}
-		
+
 		senderID := parts[0]
-		
+
 		// Find sender's room
 		var senderRoom string
 		for _, client := range clients {
@@ -559,52 +559,52 @@ func calculateResults(clients []*TestClient, numClients, numRooms int, startTime
 				break
 			}
 		}
-		
+
 		if senderRoom == "" {
 			continue
 		}
-		
+
 		// Count clients who should have received this message
 		totalReceivers := 0
 		receivedCount := 0
-		
+
 		for _, client := range clients {
 			if !client.Connected || client.Room != senderRoom || client.ID == senderID {
 				continue
 			}
-			
+
 			totalReceivers++
 			if client.CheckDelivery(msgID) {
 				receivedCount++
 			}
 		}
-		
+
 		// If more than 80% of clients received the message, count it as correctly delivered
 		if totalReceivers > 0 && float64(receivedCount)/float64(totalReceivers) >= 0.8 {
 			correctlyDelivered++
 		}
 	}
-	
+
 	// Avoid division by zero
 	deliveryRate := 0.0
 	if len(messageIDs) > 0 {
 		deliveryRate = float64(correctlyDelivered) / float64(len(messageIDs)) * 100
 	}
-	
+
 	messageRate := 0.0
 	if duration.Seconds() > 0 {
 		messageRate = float64(totalSent) / duration.Seconds()
 	}
-	
+
 	return &TestResults{
-		ClientCount:          numClients,
-		RoomCount:            numRooms,
-		Duration:             duration,
-		TotalMessagesSent:    totalSent,
+		ClientCount:           numClients,
+		RoomCount:             numRooms,
+		Duration:              duration,
+		TotalMessagesSent:     totalSent,
 		TotalMessagesReceived: totalReceived,
-		DeliveryRate:         deliveryRate,
-		ClientsConnected:     connectedClients,
-		MessageRatePerSec:    messageRate,
+		DeliveryRate:          deliveryRate,
+		ClientsConnected:      connectedClients,
+		MessageRatePerSec:     messageRate,
 	}
 }
 
@@ -620,42 +620,42 @@ func printResults(results *TestResults, rooms []string, clients []*TestClient) {
 	fmt.Printf("Message rate: %.2f messages/second\n", results.MessageRatePerSec)
 	fmt.Printf("Message delivery rate: %.2f%%\n", results.DeliveryRate)
 	fmt.Println("---------------------------------------------")
-	
+
 	// Room-specific statistics
 	fmt.Println("\nPer-Room Statistics:")
 	fmt.Println("---------------------------------------------")
-	
+
 	// Build room statistics
 	type RoomStats struct {
-		clientCount   int
-		messagesSent  int
-		messagesRecv  int
-		deliveryRate  float64
+		clientCount  int
+		messagesSent int
+		messagesRecv int
+		deliveryRate float64
 	}
-	
+
 	roomStats := make(map[string]*RoomStats)
-	
+
 	// Initialize stats for all rooms
 	for _, room := range rooms {
 		roomStats[room] = &RoomStats{}
 	}
-	
+
 	// Collect per-room statistics
 	for _, client := range clients {
 		if !client.Connected {
 			continue
 		}
-		
+
 		stats, exists := roomStats[client.Room]
 		if !exists {
 			continue // Skip if room not in our list
 		}
-		
+
 		stats.clientCount++
 		stats.messagesSent += client.GetMessagesSent()
 		stats.messagesRecv += client.GetMessagesReceived()
 	}
-	
+
 	// Calculate room-specific delivery rates
 	for room, stats := range roomStats {
 		// Calculate expected messages per client
@@ -665,12 +665,12 @@ func printResults(results *TestResults, rooms []string, clients []*TestClient) {
 			// Total expected deliveries = messagesSent * (clientCount - 1)
 			expectedPerClient = stats.messagesSent * (stats.clientCount - 1)
 		}
-		
+
 		// Calculate delivery rate
 		if expectedPerClient > 0 {
 			stats.deliveryRate = float64(stats.messagesRecv) / float64(expectedPerClient) * 100
 		}
-		
+
 		fmt.Printf("Room: %s\n", room)
 		fmt.Printf("  Clients: %d\n", stats.clientCount)
 		fmt.Printf("  Messages sent: %d\n", stats.messagesSent)
@@ -678,16 +678,16 @@ func printResults(results *TestResults, rooms []string, clients []*TestClient) {
 		fmt.Printf("  Delivery rate: %.2f%%\n", stats.deliveryRate)
 		fmt.Println()
 	}
-	
+
 	fmt.Println("---------------------------------------------")
-	
+
 	// General assessment
 	fmt.Println("\nPerformance Assessment:")
 	fmt.Println("---------------------------------------------")
-	
+
 	// Additional stats for debugging
 	fmt.Printf("Total messages received across all clients: %d\n", results.TotalMessagesReceived)
-	
+
 	// Assess delivery rate
 	if results.DeliveryRate >= 95 {
 		fmt.Println("Excellent message delivery rate (>95%)")
@@ -696,7 +696,7 @@ func printResults(results *TestResults, rooms []string, clients []*TestClient) {
 	} else {
 		fmt.Println("Poor message delivery rate (<80%)")
 	}
-	
+
 	if results.MessageRatePerSec >= 100 {
 		fmt.Println("High throughput (>100 msgs/sec)")
 	} else if results.MessageRatePerSec >= 50 {
@@ -704,6 +704,6 @@ func printResults(results *TestResults, rooms []string, clients []*TestClient) {
 	} else {
 		fmt.Println("Low throughput (<50 msgs/sec)")
 	}
-	
+
 	fmt.Println("---------------------------------------------")
 }
